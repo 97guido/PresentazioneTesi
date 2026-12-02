@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ricostruzione 3D da camere a eventi · Simone Guidi</title>
+<link rel="stylesheet" href="lib/reveal/reset.css">
+<link rel="stylesheet" href="lib/reveal/reveal.css">
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<section id="riserva-scala">
+  <div class="occhiello riserva-tag">Riserva · Scala metrica</div>
+  <h2>Sottostima della scala per sequenza</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:1.45fr 1fr;gap:44px">
+    <div class="grafico">
+      <h5>Sottostima della scala per sequenza di validazione [%]</h5>
+      <div class="colonne" style="margin-top:40px">
+        <div class="g"><div class="c" style="height:62%"><span>34</span></div><div class="c r" style="height:27%"><span>15</span></div></div>
+        <div class="g"><div class="c" style="height:67%"><span>37</span></div><div class="c r" style="height:35%"><span>19</span></div></div>
+        <div class="g"><div class="c" style="height:85%"><span>47</span></div><div class="c r" style="height:58%"><span>32</span></div></div>
+        <div class="g"><div class="c" style="height:78%"><span>43</span></div><div class="c r" style="height:49%"><span>27</span></div></div>
+        <div class="g"><div class="c" style="height:75%"><span>41</span></div><div class="c r" style="height:44%"><span>24</span></div></div>
+        <div class="g"><div class="c" style="height:49%"><span>27</span></div><div class="c r" style="height:11%"><span>6</span></div></div>
+      </div>
+      <div class="etc"><div>AI33 people</div><div>AI33 tour</div><div>AI48 people</div><div>AI48 tour</div><div>AI57 people</div><div>AI57 tour</div></div>
+      <div class="legenda"><span>Senza calibrazione</span><span class="r">Con fattore 1,289</span></div>
+    </div>
+    <div>
+      <ul>
+        <li>Fattore 1,289 = 1 / mediana del rapporto metrico/GT su 16 sequenze di training.</li>
+        <li>In validazione il bias è più forte (0,61 contro 0,78) e cambia da scena a scena.</li>
+        <li>Student grigio: fattore 1,259, errore residuo ~19%, Chamfer in metri 85,6 cm.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ablation">
+  <div class="occhiello riserva-tag">Riserva</div>
+  <h2>Ablation dello student: finestra lunga e dimensione</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:1.45fr 1fr;gap:44px">
+    <div class="grafico">
+      <h5>Coseno tra token dello student e del teacher (teacher RGB a colori), asse da 0,70</h5>
+      <div class="barre">
+        <div class="et">Finestra singola (×1)</div><div class="barra"><div style="width:49%"></div><span>0,749</span></div>
+        <div class="et">×2, base 32</div><div class="barra"><div style="width:71%"></div><span>0,771</span></div>
+        <div class="et">×4, base 32 (base)</div><div class="barra evid"><div style="width:84%"></div><span>0,784</span></div>
+        <div class="et">×8, base 32</div><div class="barra"><div style="width:91%"></div><span>0,791</span></div>
+        <div class="et">×4, base 16</div><div class="barra"><div style="width:68%"></div><span>0,768</span></div>
+        <div class="et">×4, base 64</div><div class="barra"><div style="width:94%"></div><span>0,794</span></div>
+        <div class="et">E2VID (rif.)</div><div class="barra"><div style="width:50%"></div><span>0,750</span></div>
+      </div>
+    </div>
+    <ul>
+      <li>Senza finestra lunga lo student è al livello di E2VID.</li>
+      <li>Variante ×8, base 64 (3,07 M) in grigio: coseno da 0,823 a 0,841.</li>
+      <li>In cascata però la Chamfer non migliora (32,8 contro 32,0 cm): il collo di bottiglia è MASt3R.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- EventVGGT -->
+<section>
+  <div class="occhiello">Confronto con lo stato dell'arte</div>
+  <h2>Confronto zero-shot con EventVGGT</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:1fr 1.15fr;gap:36px">
+    <div style="display:grid;gap:20px;align-content:start">
+      <div class="scheda bianca"><span class="tag">Il metodo</span>
+        <ul>
+          <li>Modello basato su <b>VGGT</b>, adattato agli eventi con distillazione dalle immagini.</li>
+          <li>Addestrato su <b>EventScape</b>: scene di guida all'aperto.</li>
+          <li>Pesi pubblici, codice di training non disponibile: usato <b>senza riaddestramento</b>.</li>
+        </ul></div>
+      <div class="osservazione" style="border-color:var(--giallo);background:#FDF5E3;font-size:21px"><span class="tag" style="background:var(--giallo)">Confronto indicativo</span><br>
+        Domini diversi (guida contro interni): con un solo confronto non si separa l'effetto del dominio da quello del modello.</div>
+    </div>
+    <div class="grafico">
+      <h5>Più basso è meglio · scala oracolo per entrambi</h5>
+      <div class="barre basse" style="gap:4px 14px">
+        <div class="et" style="grid-column:1/3;text-align:left;font-weight:700;color:var(--navy);margin-top:4px">AbsRel</div>
+        <div class="et">EventVGGT</div><div class="barra"><div style="width:85%"></div><span>0,195</span></div>
+        <div class="et">Student (G)<br/>+MASt3R</div><div class="barra evid"><div style="width:47%"></div><span>0,107</span></div>
+        <div class="et" style="grid-column:1/3;text-align:left;font-weight:700;color:var(--navy);margin-top:14px">SILog</div>
+        <div class="et">EventVGGT</div><div class="barra"><div style="width:85%"></div><span>0,052</span></div>
+        <div class="et">Student (G)<br/>+MASt3R</div><div class="barra evid"><div style="width:59%"></div><span>0,036</span></div>
+        <div class="et" style="grid-column:1/3;text-align:left;font-weight:700;color:var(--navy);margin-top:14px">Chamfer a scala oracolo</div>
+        <div class="et">EventVGGT</div><div class="barra"><div style="width:85%"></div><span>38,4 cm · con pose GT</span></div>
+        <div class="et">Student (G)<br/>+MASt3R</div><div class="barra evid"><div style="width:46%"></div><span>20,7 cm · pose stimate</span></div>
+        <div class="et" style="grid-column:1/3;text-align:left;font-weight:700;color:var(--navy);margin-top:14px">ATE</div>
+        <div class="et">EventVGGT</div><div class="barra"><div style="width:85%"></div><span>159 cm</span></div>
+        <div class="et">Student (G)<br/>+MASt3R</div><div class="barra evid"><div style="width:7%"></div><span>12,6 cm</span></div>
+      </div>
+    </div>
+      <div class="osservazione" style="grid-column:1/-1;margin-top:26px;"><span class="tag">Osservazione</span><br>
+        Pur non avendo visto BlinkVision, EventVGGT stima la profondità meglio di tutte le reti addestrate da zero: un altro indizio che il prior geometrico conti più dell'architettura.
+      </div>
+  </div>
+</section>
+
+<section id="limiti">
+  <div class="occhiello riserva-tag">Riserva · Limiti e sviluppi futuri</div>
+  <h2>Cosa resta aperto</h2>
+  <div class="corpo col2" style="align-items:start">
+    <div class="scheda">
+      <h4>Limiti</h4>
+      <ul class="grigio">
+        <li>Valutazione quantitativa su dati sintetici; su eventi reali solo un test preliminare (una sequenza M3ED).</li>
+        <li>6 sequenze di validazione da 3 ambienti.</li>
+        <li>Alcune scelte (selezione dei frame, configurazione dello student) fatte sulla validazione.</li>
+        <li>Allineamento globale denso limitato a circa 10 viste.</li>
+        <li>Servono fotogrammi sincronizzati per distillare.</li>
+      </ul>
+    </div>
+    <div class="scheda blu">
+      <h4>Sviluppi futuri</h4>
+      <ul>
+        <li>Valutazione estesa su eventi reali: più sequenze M3ED, anche notturne e all'aperto.</li>
+        <li>Coerenza temporale tra le viste nella distillazione, come in EventVGGT.</li>
+        <li>Allineamento globale sparso per sequenze intere.</li>
+        <li>Altri split e fattore di calibrazione stimato su più scene.</li>
+        <li>Riaddestrare EventVGGT su BlinkVision quando il codice sarà disponibile; confronto con Event3R.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="riepilogo">
+  <div class="occhiello riserva-tag">Riserva</div>
+  <h2>Riepilogo di tutti i metodi</h2>
+  <div class="corpo">
+    <table class="tab piccola">
+      <tr><th>Metodo</th><th>AbsRel oracolo</th><th>SILog</th><th>AbsRel in metri</th><th>Chamfer in metri</th></tr>
+      <tr class="gruppo"><td colspan="5">Cascata, scala di MASt3R senza correzione (pose stimate)</td></tr>
+      <tr><td>E2VID</td><td>0,107</td><td>0,042</td><td>0,416</td><td>133,5 cm</td></tr>
+      <tr><td>Student grigio</td><td>0,107</td><td>0,036</td><td>0,387</td><td>132,0 cm</td></tr>
+      <tr><td>Student grigio (×8, base 64, 3,07 M)</td><td>0,108</td><td>0,036</td><td>0,383</td><td>126,7 cm</td></tr>
+      <tr class="gruppo"><td colspan="5">Cascata, scala calibrata sul training (pose stimate)</td></tr>
+      <tr><td>E2VID</td><td>0,107</td><td>0,042</td><td>0,257</td><td>80,5 cm</td></tr>
+      <tr><td>Student grigio</td><td>0,107</td><td>0,036</td><td>0,242</td><td>85,6 cm</td></tr>
+      <tr class="gruppo"><td colspan="5">Reti addestrate da zero (pose GT)</td></tr>
+      <tr><td>ResNet152 + ConvGRU (L1)</td><td>0,359</td><td>0,143</td><td>0,446</td><td>75,2 cm</td></tr>
+      <tr><td>E2Depth (BlinkVision)</td><td>0,393</td><td>0,140</td><td>0,467</td><td>88,1 cm</td></tr>
+      <tr><td>Rete a coppie, senza confidenza (1 s)</td><td>0,317</td><td>0,116</td><td>0,392</td><td>71,5 cm</td></tr>
+    </table>
+  </div>
+</section>
+
+</div></div>
+
+<script src="lib/reveal/reveal.js"></script>
+<script src="lib/reveal/plugin/notes.js"></script>
+<script src="lib/three/three-bundle.js"></script>
+<script src="data/m3ed_gt.js"></script>
+<script src="data/m3ed_student.js"></script>
+<script src="js/nuvola.js"></script>
+<script>
+  const deck = new Reveal({
+    width: 1600, height: 900, margin: 0.03,
+    hash: true, slideNumber: "c/t", controls: true, progress: true,
+    center: false, transition: "fade", transitionSpeed: "fast",
+    pdfSeparateFragments: false,
+    plugins: [RevealNotes]
+  });
+  deck.initialize().then(() => attivaVisualizzatori(deck));
+</script>
+</body>
+</html>

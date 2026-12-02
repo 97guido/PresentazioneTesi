@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ricostruzione 3D da camere a eventi · Simone Guidi</title>
+<link rel="stylesheet" href="lib/reveal/reset.css">
+<link rel="stylesheet" href="lib/reveal/reveal.css">
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1. Copertina -->
+<section class="scura">
+  <div class="copertina">
+    <h1>Ricostruzione 3D da camere a eventi</h1>
+    <div class="sottotitolo">Diagnosi dei limiti e adattamento di modelli pre-addestrati</div>
+  </div>
+  <div class="info">
+    Candidato: Simone Guidi<br>
+    Relatore: Prof. Fabio Tosi · Correlatore: Prof. Stefano Mattoccia<br>
+    Ingegneria Informatica · Università di Bologna · 3 dicembre 2026
+  </div>
+</section>
+
+
+<!-- 2. Camere a eventi -->
+<section>
+  <div class="occhiello">Contesto</div>
+  <h2>Camere a eventi</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;grid-template-rows:auto auto;gap:28px;align-items:stretch;align-content:center;font-size:24px">
+    <div style="grid-column:1/-1;font-size:25px;line-height:1.35;padding:18px 28px;
+                background:var(--blu-chiaro);border:1px solid #CFE0F7;border-radius:14px">
+      Una camera a eventi non acquisisce fotogrammi: ogni pixel, in modo <b>indipendente e asincrono</b>, genera un evento
+      (posizione, istante, polarità) quando la sua <b>luminosità cambia</b> oltre una soglia.
+    </div>
+    <div style="position:relative;border:1px solid var(--bordo);border-radius:14px;overflow:hidden;background:#fff;min-height:0">
+      <video src="video/m3ed_eventi_falcon_indoor_flight_1_s10.mp4" aria-label="Eventi reali della sequenza M3ED"
+             autoplay data-autoplay loop muted playsinline
+             style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff"></video>
+      <div class="didascalia" style="position:absolute;left:12px;bottom:10px;margin:0;background:rgba(255,255,255,.88);padding:4px 10px;border-radius:6px">Eventi reali (M3ED): rosso = aumento di luminosità, blu = diminuzione</div>
+    </div>
+    <div class="scheda verde" style="font-size:24px;padding:26px 28px">
+      <h4>Vantaggi</h4>
+      <ul class="pro">
+        <li><b>Risoluzione temporale dei µs</b>: nessun motion blur, anche con moto veloce.</li>
+        <li><b>Gamma dinamica &gt;120 dB</b>: funziona con luce scarsa o molto contrastata, il che le rende molto efficaci in scene notturne.</li>
+      </ul>
+    </div>
+    <div class="scheda rossa" style="font-size:24px;padding:26px 28px">
+      <h4>Svantaggi</h4>
+      <ul class="contro">
+        <li><b>Segnale sparso</b>, concentrato sui bordi, legato al movimento della camera e dei soggetti.</li>
+        <li>Le reti per immagini non si applicano direttamente e i dataset con <b>geometria vera</b> sono pochi.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. BlinkVision e percorso -->
+<section>
+  <div class="occhiello">Obiettivo e dati</div>
+  <h2>Ricostruire la scena 3D dai soli eventi, su BlinkVision</h2>
+  <div class="corpo">
+    <div class="col3" style="gap:20px">
+      <div>
+        <video src="video/blinkvision_10s_clip.mp4" aria-label="Fotogrammi RGB di BlinkVision"
+        autoplay data-autoplay loop muted playsinline
+        style="display:block;width:100%;height:auto;aspect-ratio:580/327;object-fit:cover;border-radius:10px;border:1px solid var(--bordo)"></video>
+        <div class="didascalia">Sequenza AI57_009_tour</div>
+      </div>
+      <div><img class="fig larga bordo" src="img/ds_eventi.jpg" alt="Eventi simulati"><div class="didascalia">Eventi simulati, 50 ms</div></div>
+      <div><img class="fig larga bordo" src="img/ds_depth.jpg" alt="Profondità GT"><div class="didascalia">Profondità GT in metri</div></div>
+    </div>
+    <div class="col4" style="margin-top:20px">
+      <div class="tessera"><b>24 sequenze</b><span>12 ambienti indoor sintetici × 2 riprese (people e tour)</span></div>
+      <div class="tessera"><b>960×540</b><span>eventi simulati, GT a 20 Hz: profondità, pose, maschere degli attori</span></div>
+      <div class="tessera"><b>18 / 6</b><span>training / validazione, da 3 ambienti mai visti in addestramento</span></div>
+      <div class="tessera"><b>0–15 m</b><span>pixel validi, attori in movimento esclusi dalle metriche</span></div>
+    </div>
+    <div class="percorso" style="margin-top:20px">
+      <div class="gruppo r"><div class="titolo">Addestramento da zero</div>
+        <div class="passi"><div class="passo"><i>1</i>Profondità monoculare</div><div class="passo"><i>2</i>Pointmap a coppie</div></div></div>
+      <div class="gruppo b"><div class="titolo">Riutilizzo di modelli pre-addestrati</div>
+        <div class="passi"><div class="passo"><i>3</i>Cascata E2VID → MASt3R</div><div class="passo"><i>4</i>Front-end distillato</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Reti da zero: architetture -->
+<section>
+  <div class="occhiello">Approcci 1–2 · Addestrati da zero</div>
+  <h2>Due architetture diverse, addestrate da zero</h2>
+  <div class="corpo col2" style="align-items:stretch">
+    <div class="scheda bianca" style="display:flex;flex-direction:column;font-size:30px">
+      <span class="tag rosso">1 · Profondità monoculare</span>
+      <img class="fig" src="img/p_mono.png" alt="Pipeline profondità monoculare" style="width:100%;height:175px;margin:12px 0 20px">
+      <ul>
+        <li><b>Una vista alla volta</b>: voxel grid di 50 ms, encoder ResNet152 + memoria ConvGRU.</li>
+        <li>Uscita: <b>profondità per frame</b>, le viste si fondono con le <b>pose GT</b>.</li>
+        <li>158 M parametri. Riferimento: E2Depth riaddestrato.</li>
+      </ul>
+    </div>
+    <div class="scheda bianca" style="display:flex;flex-direction:column;font-size:30px">
+      <span class="tag rosso">2 · Pointmap a coppie</span>
+      <img class="fig" src="img/p_coppie.png" alt="Pipeline rete a coppie" style="width:100%;height:175px;margin:12px 0 20px">
+      <ul>
+        <li><b>Due viste insieme</b>: encoder condiviso e cross-attention, come DUSt3R.</li>
+        <li>Uscita: <b>punti 3D di entrambe le viste</b> nel riferimento della prima, con confidenza.</li>
+        <li>167 M parametri, coppie a 1 s di distanza.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Reti da zero: limite -->
+<section>
+  <div class="occhiello">Approcci 1–2 · Diagnosi</div>
+  <h2>Stesso limite: manca un prior geometrico</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:1fr 1.05fr;gap:40px">
+    <div>
+      <div class="limite">
+        <div><b>0,32–0,39</b><span class="sotto">AbsRel oracolo, con <b>architetture molto diverse</b></span></div>
+        <div class="mini">
+          <span>ResNet152 + ConvGRU (L1)</span><b>0,359</b>
+          <span>ResNet152 + ConvGRU (fasce)</span><b>0,333</b>
+          <span>Rete a coppie</span><b>0,317</b>
+          <span>E2Depth riaddestrato</span><b>0,393</b>
+        </div>
+      </div>
+      <div class="formula" style="justify-content:space-between">
+        <img src="img/absrel.svg" alt="AbsRel = 1/N · somma su i di |d_i − d_i*| / d_i*" style="height:60px;margin:0;border:0;box-shadow:none;background:none">
+        <span class="nota">Errore relativo medio sulla profondità,<br>con scala oracolo per sequenza</span>
+      </div>
+      <div class="limite">
+        <div><b>±12–18%</b><span class="sotto">oscillazione della scala tra i frame: le viste fuse <b>non combaciano</b></span></div>
+        <div class="mini">
+          <span>ResNet152 + ConvGRU (L1)</span><b>±12%</b>
+          <span>ResNet152 + ConvGRU (fasce)</span><b>±15%</b>
+          <span>Rete a coppie</span><b>±13%</b>
+          <span>E2Depth riaddestrato</span><b>±18%</b>
+        </div>
+      </div>
+      <div class="freccia-giu"><svg viewBox="0 0 70 56"><path d="M35 2 V44" stroke="#1C2B45" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M16 30 L35 52 L54 30" fill="none" stroke="#1C2B45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="prior"><b class="grande">Serve un prior geometrico</b>Da 50 ms di eventi la scala sembra difficilmente osservabile e con 18 sequenze la rete non impara un prior: va preso da un modello pre-addestrato su molte scene.</div>
+    </div>
+    <div style="min-height:0;height: 500px;"><img class="fig piena" src="img/profondita_monoculare.jpg" alt="Profondità della rete monoculare a confronto con la GT"></div>
+  </div>
+</section>
+
+<!-- 6. Cascata + scala metrica -->
+<section>
+  <div class="occhiello">Approccio 3 · Cascata</div>
+  <h2>Il prior di MASt3R riduce l'errore a un terzo</h2>
+  <div class="corpo">
+    <div class="flusso">
+      <div class="chip">Eventi</div><span class="fr">➜</span>
+      <div class="chip"><b>E2VID</b> · immagini dagli eventi</div><span class="fr">➜</span>
+      <div class="chip scuro"><b>MASt3R congelato</b> · 10 viste, 90 coppie</div><span class="fr">➜</span>
+      <div class="chip"><b>Allineamento globale</b> · pose, profondità, scala</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.25fr 0.75fr 1fr;gap:30px;margin-top:26px;align-items:start">
+      <div class="grafico">
+        <h5>AbsRel con scala oracolo (più basso è meglio)</h5>
+        <div class="barre">
+          <div class="et">E2Depth (BlinkVision)</div><div class="barra"><div style="width:84%"></div><span>0,393</span></div>
+          <div class="et">ResNet152 + ConvGRU</div><div class="barra"><div style="width:77%"></div><span>0,359</span></div>
+          <div class="et">Rete a coppie</div><div class="barra"><div style="width:68%"></div><span>0,317</span></div>
+          <div class="et"><b>Cascata E2VID</b></div><div class="barra evid"><div style="width:23%"></div><span>0,107</span></div>
+        </div>
+      </div>
+      <div class="tessere" style="height: 100%;">
+        <div class="tessera"><b>1–4%</b><span>ATE sulla traiettoria, senza pose GT</span></div>
+        <div class="tessera"><b>30,5 cm</b><span>Chamfer con scala allineata alla GT</span></div>
+      </div>
+      <div class="scheda rossa" style="height: 82%;">
+        <h4>Scala metrica: corretta solo in parte</h4>
+        <ul>
+          <li>MASt3R <b>sottostima</b> la scala in tutte le sequenze (anche con fotogrammi veri).</li>
+          <li>Fattore 1,289 stimato sul training: errore di scala <b>38% → 20%</b>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="osservazione" style="margin-top:26px"><span class="tag">Osservazione</span><br>
+      Nessuna rete della cascata è addestrata su BlinkVision, eppure supera tutte quelle addestrate su BlinkVision:
+      <b>il prior geometrico sembra contare più dell'architettura della rete</b>. L'allineamento impone una scala comune alle viste (oscillazione 0,115–0,184 → 0,053).</div>
+  </div>
+</section>
+
+<!-- 7. Distillazione -->
+<section>
+  <div class="occhiello">Approccio 4 · Front-end Student</div>
+  <h2>Un front-end addestrato per MASt3R</h2>
+  <div class="corpo">
+    <img class="fig" src="img/p_student.png" alt="Pipeline student" style="width:100%;height:400px;margin:12px 0 20px">
+    <div class="col3" style="margin-top:24px">
+      <div class="scheda blu"><h4>Contano i token, non l'immagine</h4>Decoder e teste di MASt3R vedono solo i token dell'encoder: se coincidono, coincide la geometria.</div>
+      <div class="scheda blu"><h4>Feed-forward, due finestre</h4>La finestra lunga dà il contesto che E2VID ricava dalla memoria ricorrente: ogni vista è indipendente.</div>
+      <div class="scheda blu"><h4>In inferenza bastano gli eventi</h4>Meno di un'ora di addestramento su una GPU da 16 GB.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Risultati student + tempi + limite superiore -->
+<section>
+  <div class="occhiello">Approccio 4 · Risultati</div>
+  <h2>Lo student eguaglia E2VID con 0,77 M parametri</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:1.45fr 1fr;gap:36px">
+    <div>
+      <table class="tab">
+        <tr><th>Front-end</th><th>AbsRel oracolo</th><th>SILog</th><th>ATE</th><th>Chamfer (scala GT)</th></tr>
+        <tr><td>E2VID</td><td>0,107</td><td>0,042</td><td>14,5 cm</td><td>30,5 cm</td></tr>
+        <tr><td>Student, teacher E2VID</td><td>0,109</td><td>0,040</td><td>20,5 cm</td><td>30,7 cm</td></tr>
+        <tr class="evid"><td>Student, teacher grigio</td><td>0,107</td><td>0,036</td><td>12,6 cm</td><td>32,0 cm</td></tr>
+        <tr><td>Student, teacher a colori</td><td>0,113</td><td>0,038</td><td>17,4 cm</td><td>48,3 cm</td></tr>
+        <tr class="sup"><td>Limite superiore: fotogrammi veri</td><td>0,086</td><td>0,041</td><td>11,1 cm</td><td>26,4 cm</td></tr>
+      </table>
+      <div class="grafico" style="margin-top:26px">
+        <h5>Tempo per ricostruire 10 viste [s], RTX 5060 Ti</h5>
+        <div class="barre" style="grid-template-columns:max-content 1fr;gap:10px 16px">
+          <div class="et"><b>Student</b></div>
+          <div style="display:flex;align-items:center;gap:12px"><div class="impilata" style="width:41.2%"><div class="fe" style="flex:1.0"></div><div class="m" style="flex:6.8"></div><div class="al" style="flex:16.9"></div></div><b>≈ 25 s</b></div>
+          <div class="et">E2VID</div>
+          <div style="display:flex;align-items:center;gap:12px"><div class="impilata" style="width:89.5%"><div class="fe" style="flex:30"></div><div class="m" style="flex:6.8"></div><div class="al" style="flex:16.9"></div></div><b>≈ 54 s</b></div>
+        </div>
+        <div class="legenda"><span class="r">Front-end: 1,0 s contro 30,0 s</span><span>MASt3R 6,8 s</span><span class="n">Allineamento 16,9 s</span></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;min-height:0">
+      <img class="fig" src="img/immagini_student.png" alt="Fotogramma RGB, immagine E2VID e immagini degli student" style="min-height:0;width:100%">
+      <ul style="font-size:20px;margin-top:14px">
+        <li>Immagini diverse da E2VID, stessa geometria: <b>contano i token</b>.</li>
+        <li>Il colore peggiora: gli eventi non lo contengono.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 9. M3ED -->
+<section id="m3ed">
+  <div class="occhiello">Test su eventi reali · M3ED</div>
+  <h2>Eventi reali: pose al 2,8%, punti a 12 cm dalla superficie</h2>
+  <div class="corpo" style="display:grid;grid-template-columns:2.25fr 1fr;gap:32px">
+    <div style="display:flex;flex-direction:column;min-height:0;gap:12px">
+      <div class="visualizzatore" data-nuvole="m3ed_gt,m3ed_student" data-convenzione="opencv"
+           data-prevent-swipe style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <div class="comandi3d"></div>
+        <div class="vista3d" style="flex:1"></div>
+      </div>
+      <video src="video/m3ed_video_falcon_indoor_flight_1_s10.mp4" autoplay data-autoplay loop muted playsinline
+             style="width:100%;height:168px;object-fit:contain;border-radius:10px;display:block;background:#fff;border:1px solid var(--bordo)"></video>
+    </div>
+    <div style="display:grid;gap:14px;align-content:start">
+      <div class="scheda bianca" style="padding:16px 20px;font-size:20px"><span class="tag">Input</span><br>
+        Sequenza del dataset M3ED con drone in volo indoor, sensore e ambiente reali. Student grigio addestrato solo su BlinkVision, nessun riaddestramento.</div>
+      <table class="tab piccola">
+        <tr><th>Student grigio</th><th></th></tr>
+        <tr><td>ATE (percorso 2,4 m)</td><td>2,8%</td></tr>
+        <tr><td>Rotazione</td><td>0,34°</td></tr>
+        <tr><td>Accuratezza (scala GT)</td><td>12,2 cm</td></tr>
+        <tr><td>F@50 cm</td><td>0,882</td></tr>
+        <tr><td>Correzione di scala</td><td>×1,77</td></tr>
+      </table>
+      <ul style="font-size:19px">
+        <li>Alla pari con E2VID (2,5%, 12,5 cm).</li>
+        <li>MASt3R sottostima la scala anche qui: il bias non sembra dipendere da BlinkVision.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Conclusioni -->
+<section>
+  <div class="occhiello">Conclusioni</div>
+  <h2>Cosa è stato raggiunto</h2>
+  <div class="corpo" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="col2" style="gap:24px">
+    <div class="esito"><div class="ic">✓</div><div><h4>Geometria dai soli eventi</h4><p>Cascata con student grigio: Chamfer ~30 cm a scala GT, pose all'1–4% della traiettoria, confermato in via preliminare su una sequenza di eventi reali.</p></div></div>
+    <div class="esito"><div class="ic parziale">≈</div><div><h4>Scala metrica</h4><p>Errore di scala ~20% dopo la calibrazione, nuvola in metri con Chamfer ~85 cm. Non risolta.</p></div></div>
+    <div class="esito"><div class="ic">✓</div><div><h4>Limiti dell'addestramento da zero</h4><p>La scala risulta difficilmente osservabile da 50 ms di eventi: a parità di dati sembra contare di più il prior pre-addestrato che l'architettura.</p></div></div>
+    <div class="esito"><div class="ic">✓</div><div><h4>Con risorse limitate</h4><p>Adattare solo l'ingresso di un modello congelato funziona: 0,77 M parametri, meno di un'ora su una GPU da 16 GB.</p></div></div>
+    </div>
+  </div> 
+</section>
+
+<!-- 11. Chiusura -->
+<section class="scura">
+  <div class="chiusura">
+    <h1>Grazie per l'attenzione</h1>
+  </div>
+</section>
+
+
+</div></div>
+
+<script src="lib/reveal/reveal.js"></script>
+<script src="lib/reveal/plugin/notes.js"></script>
+<script src="lib/three/three-bundle.js"></script>
+<script src="data/m3ed_gt.js"></script>
+<script src="data/m3ed_student.js"></script>
+<script src="js/nuvola.js"></script>
+<script>
+  const deck = new Reveal({
+    width: 1600, height: 900, margin: 0.03,
+    hash: true, slideNumber: "c/t", controls: true, progress: true,
+    center: false, transition: "fade", transitionSpeed: "fast",
+    pdfSeparateFragments: false,
+    plugins: [RevealNotes]
+  });
+  deck.initialize().then(() => attivaVisualizzatori(deck));
+</script>
+</body>
+</html>
